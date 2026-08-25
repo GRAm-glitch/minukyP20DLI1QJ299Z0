@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kayo Orange Cross 2022</title>
+  <style>
+    :root {
+      --bg: #09090b;
+      --card-bg: #121215;
+      --accent: #ff3333;
+      --accent-hover: #cc0000;
+      --text: #f1f1f1;
+      --text-dim: #71717a;
+      --border: #27272a;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+
+    .card {
+      background: var(--card-bg); border: 1px solid var(--border);
+      border-radius: 14px; padding: 30px; width: 100%; max-width: 420px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5); position: relative;
+    }
+
+    h2, h3 { margin-bottom: 12px; text-align: center; }
+    p { color: var(--text-dim); font-size: 0.9rem; text-align: center; margin-bottom: 20px; }
+
+    label { display: block; font-size: 0.8rem; color: var(--text-dim); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    input {
+      width: 100%; background: #050506; border: 1px solid var(--border);
+      color: #fff; padding: 12px; border-radius: 8px; font-size: 0.95rem; margin-bottom: 20px;
+      outline: none; transition: border-color 0.2s;
+    }
+    input:focus { border-color: var(--accent); }
+
+    button {
+      width: 100%; background: var(--accent); color: #fff; border: none;
+      padding: 12px; border-radius: 8px; font-weight: 700; font-size: 0.95rem;
+      cursor: pointer; transition: background 0.2s;
+    }
+    button:hover { background: var(--accent-hover); }
+
+    /* Queue Spinner */
+    .queue-box { text-align: center; padding: 20px 0; }
+    .spinner {
+      width: 50px; height: 50px; border: 4px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      margin: 0 auto 20px; animation: spin 1s infinite linear;
+    }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    .queue-number { font-size: 2rem; font-weight: 900; color: #fff; margin: 10px 0; }
+
+    /* License Box */
+    .license-card {
+      background: linear-gradient(145deg, #18181c, #0d0d10);
+      border: 2px solid var(--accent); border-radius: 12px; padding: 20px;
+      margin-top: 10px; text-align: left;
+    }
+    .lic-field { margin-bottom: 12px; }
+    .lic-field label { margin-bottom: 2px; font-size: 0.7rem; }
+    .lic-field div { font-weight: bold; font-size: 1rem; color: #fff; }
+
+    .lic-footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 20px; }
+
+    /* QR Code Canvas with Helmet Logo */
+    .qr-wrapper {
+      position: relative; width: 85px; height: 85px; background: #fff; padding: 6px; border-radius: 6px;
+      display: flex; justify-content: center; align-items: center; margin: 0 auto;
+    }
+    .qr-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; width: 100%; height: 100%;
+    }
+    .qr-pixel { background: #000; }
+    .qr-pixel.empty { background: #fff; }
+    
+    .qr-helmet-logo {
+      position: absolute; width: 26px; height: 26px; background: #fff; border-radius: 4px;
+      display: flex; justify-content: center; align-items: center; border: 1px solid #000;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <!-- Step 1: Auth Screen -->
+    <div id="stepAuth">
+      <h2>Регистрация</h2>
+      <p>Введите вашу фамилию для входа в систему</p>
+      <form id="authForm">
+        <label>Фамилия</label>
+        <input type="text" id="lastNameInput" placeholder="Введите фамилию..." required autocomplete="off">
+        <button type="submit">Войти в очередь</button>
+      </form>
+    </div>
+
+    <!-- Step 2: Queue Screen -->
+    <div id="stepQueue" class="queue-box hidden">
+      <div class="spinner"></div>
+      <h3>Вы в очереди</h3>
+      <div class="queue-number" id="queueCount">--</div>
+      <p>Пожалуйста, подождите. Идет обработка вашей заявки...</p>
+    </div>
+
+    <!-- Step Rejected -->
+    <div id="stepRejected" class="queue-box hidden">
+      <h3 style="color: var(--danger);">❌ Отказано</h3>
+      <p style="margin-top: 10px;">Лицензия была автоматически аннулирована системой.</p>
+      <button onclick="restart()">Попробовать снова</button>
+    </div>
+
+    <!-- Step 3: Final License Screen -->
+    <div id="stepLicense" class="hidden">
+      <h3>Лицензия оформлена</h3>
+      
+      <div class="license-card">
+        <div class="lic-field">
+          <label>Проект</label>
+          <div>Kayo Orange Cross 2022</div>
+        </div>
+        <div class="lic-field">
+          <label>Владелец</label>
+          <div id="licOwner">---</div>
+        </div>
+
+        <div class="lic-footer">
+          <!-- QR Code with Helmet Logo Center -->
+          <div class="qr-wrapper">
+            <div class="qr-grid" id="qrGrid"></div>
+            <div class="qr-helmet-logo">
+              <!-- Helmet SVG Logo -->
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a10 10 0 0 0-10 10v4a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-4a10 10 0 0 0-10-10z"></path>
+                <path d="M4 14h16"></path>
+                <path d="M6 18v2"></path>
+                <path d="M18 20v-2"></path>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button style="margin-top: 20px;" onclick="restart()">Вернуться назад</button>
+    </div>
+  </div>
+
+  <script>
+    let userLastName = "";
+    let queueTimer = null;
+
+    document.getElementById('authForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      userLastName = document.getElementById('lastNameInput').value.trim();
+      if (!userLastName) return;
+
+      // Switch to Queue screen
+      document.getElementById('stepAuth').classList.add('hidden');
+      document.getElementById('stepQueue').classList.remove('hidden');
+
+      startQueueProcess();
+    });
+
+    function startQueueProcess() {
+      // 1 to 100 people queue
+      let currentQueue = Math.floor(Math.random() * 100) + 1;
+      document.getElementById('queueCount').innerText = `${currentQueue} чел.`;
+
+      function processNextPerson() {
+        currentQueue--;
+
+        if (currentQueue <= 0) {
+          // Queue finished -> Check 23% rejection chance
+          const isCancelled = Math.random() < 0.23;
+
+          document.getElementById('stepQueue').classList.add('hidden');
+          if (isCancelled) {
+            document.getElementById('stepRejected').classList.remove('hidden');
+          } else {
+            showLicense();
+          }
+        } else {
+          document.getElementById('queueCount').innerText = `${currentQueue} чел.`;
+
+          // Each person takes between 2,000ms (2s) to 15,000ms (15s)
+          const delay = Math.floor(Math.random() * (15000 - 2000 + 1)) + 2000;
+          queueTimer = setTimeout(processNextPerson, delay);
+        }
+      }
+
+      // Initial step delay (2 to 15 seconds)
+      const initialDelay = Math.floor(Math.random() * (15000 - 2000 + 1)) + 2000;
+      queueTimer = setTimeout(processNextPerson, initialDelay);
+    }
+
+    function showLicense() {
+      document.getElementById('licOwner').innerText = userLastName;
+      buildCleanQR();
+      document.getElementById('stepLicense').classList.remove('hidden');
+    }
+
+    function buildCleanQR() {
+      const grid = document.getElementById('qrGrid');
+      grid.innerHTML = '';
+      
+      for (let i = 0; i < 49; i++) {
+        const div = document.createElement('div');
+        div.className = 'qr-pixel';
+        
+        const row = Math.floor(i / 7);
+        const col = i % 7;
+        
+        // Clear space in the middle for Helmet logo
+        if (row >= 2 && row <= 4 && col >= 2 && col <= 4) {
+          div.className = 'qr-pixel empty';
+        } else if ((row + col) % 3 === 0) {
+          div.className = 'qr-pixel empty';
+        }
+
+        grid.appendChild(div);
+      }
+    }
+
+    function restart() {
+      if (queueTimer) clearTimeout(queueTimer);
+      document.getElementById('stepQueue').classList.add('hidden');
+      document.getElementById('stepRejected').classList.add('hidden');
+      document.getElementById('stepLicense').classList.add('hidden');
+      document.getElementById('stepAuth').classList.remove('hidden');
+      document.getElementById('lastNameInput').value = '';
+    }
+  </script>
+</body>
+</html>
